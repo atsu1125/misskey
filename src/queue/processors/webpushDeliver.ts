@@ -6,6 +6,8 @@ import fetchMeta from '../../misc/fetch-meta';
 import * as webpush from 'web-push';
 import config from '../../config';
 import SwSubscription from '../../models/sw-subscription';
+import { getAgentByUrl } from '../../misc/fetch';
+import { isValidEndpoint } from '../../services/push-notification';
 
 let enabled = false;
 
@@ -27,11 +29,13 @@ update();
 export default async (job: Bull.Job<WebpushDeliverJobData>): Promise<string> => {
 	if (!enabled) return 'skip (not enabled)';
 
+	if (!isValidEndpoint(job.data.pushSubscription.endpoint)) return `skip (invalid subscription endpoint: ${job.data.pushSubscription.endpoint})`;
+
 	await webpush.sendNotification(job.data.pushSubscription, job.data.payload, {
-		proxy: config.proxy
+		agent: getAgentByUrl(new URL(job.data.pushSubscription.endpoint))
 	}).catch(async (err: unknown) => {
 		if (err instanceof webpush.WebPushError) {
-			if (err.statusCode === 410) {
+			if (err.statusCode === 410 || err.statusCode === 404) {
 				await SwSubscription.remove({
 					_id: new mongo.ObjectID(job.data.swSubscriptionId)
 				});

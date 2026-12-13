@@ -20,6 +20,20 @@ function update() {
 setInterval(() => { update() }, 30000);
 update();
 
+export function isValidEndpoint(endpoint: string): boolean {
+	let url: URL;
+	try {
+		url = new URL(endpoint);
+	} catch {
+		return false;
+	}
+
+	if (url.protocol !== 'https:') return false;
+	if (url.username !== '' || url.password !== '') return false;
+
+	return true;
+}
+
 export default async function(userId: mongo.ObjectID | string, type: string, body?: any) {
 	if (!swEnabled) return;
 
@@ -49,6 +63,7 @@ export default async function(userId: mongo.ObjectID | string, type: string, bod
 	});
 
 	for (const subscription of subscriptions) {
+		if (!isValidEndpoint(subscription.endpoint)) continue;
 		const pushSubscription = {
 			endpoint: subscription.endpoint,
 			keys: {
